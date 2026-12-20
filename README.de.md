@@ -1,6 +1,7 @@
 # Party Predictor (Parteien-Klassifikator)
 *Eine englische Version kann unter [English README](README.md) gefunden werden.*\
 *Achtung: Die deutsche Version ist nicht up to date!*\
+*Warning: The German version currently is not up to date!*\
 Der europaweite Trend zu rechter Politik hat auch Deutschland nicht verfehlt. Doch inwiefern kann dies an im Bundestag gehaltenen Reden nachvollzogen werden?\
 Wir haben tausende Reden der Parteien AfD, CDU/CSU, Bündnis_90/Die Grünen, SPD und der LINKEn analysiert..\
 Hierzu finetuneten wir ein deutsches BERT-Modell auf Klassifikation von Reden in Parteigruppen und analysierten die Ursachen für die gegebenen Klassifikationen. Diese verglichen wir anschließend mit verschiedenen historischen Reden unterschiedlicher gemäßigter und extremer politischen Richtungen, um Gemeinsamkeiten und Unterschiede feststellen zu können. 
