@@ -14,4 +14,4 @@ seaborn
 tqdm
 IPython
 seaborn
-pyarrow<21.0.0
+# pyarrow<21.0.0
