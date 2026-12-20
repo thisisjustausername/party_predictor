@@ -134,7 +134,7 @@ __Parameters__
 __Results__
 | Measure | Value |
 | ------- | ----- |
-| ![F1-Score](https://img.shields.io/badge/0.88-brightgreen) | ![0.88](https://img.shields.io/badge/0.88-brightgreen) |
+| F1-Score | ![0.88](https://img.shields.io/badge/0.88-brightgreen) |
 | Precision | 0.88 |
 | Recall | 0.88 |
 | Accuracy | 0.89 |
