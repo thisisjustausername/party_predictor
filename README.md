@@ -1,22 +1,27 @@
 # Party Predictor
 *A german version can be found under [Deutsches README](README.de.md).*\
-The European wide trend to right-wing politics hasn't missed Germany. For the first time ever the Federal Republic of Germany is shy of getting a Minister-President who is part of a right-extreme party. This trend can be observed in the Bundestag as well with the AfD being the most popular party in current polls. But how clearly is this being reflected by the rethoric used in the Bundestag?\
-We went out to analyze whether there is a difference in the speeches of different political orientations.\
-Additionally, we looked at the causes for classifications in order to pinpoint specific choices of words and phrases that are unique to different political orientations and compared them with similar phrases from historical speeches.
+The European wide trend to right-wing politics hasn't missed Germany. For the first time ever a state of the Federal Republic of Germany has elected a Minister-President of a right-extremist party (to be precise, currently only this state branch is confirmed right-extremist). In the Bundestag this trend can be observed especially well with the AfD being the leading party in current polls. Though how clearly can this shift into far right territory be observed in the rethoric used in the Bundestag?
+
+We went out to analyze differences in the speeches of different political orientations and quantify those. 
+Additionally, using Explainable-AI methods we looked at the causes for the classifications in order to pinpoint specific choices of words and phrases that are unique to different political orientations and compared them with similar phrases from historical speeches. 
+We used further methods for distinguishing claims from rethorics in order to analyze political goals and the phrasing of those separately.
+
+It is important to mention, that the latter two points are still in an ongoing progress of development and not yet fully finished.
 
 # Getting started
-Want to use our nice tool but don't want to spend a second enjoying the beautiful code we fabricated? No worries, we got you covered. Simply copy paste all the commands below in your terminal and hit enter every time (trust us, what's the worst that could happen?).
+To guarantee simple reproduction of our results, we provide a full setup guide for this project. 
+Please note, that due to ongiong development, this guide will be extended and contain, like the repository, more detailed information in the future (e.g. a uv.lock file).
 
 ## Setup
-No matter what, run this code!
+This section includes the initial setup which has to be performed once in order to run the project.
 1. Clone the repository
    ```bash
    git clone https://github.com/thisisjustausername/party_predictor.git
    cd party_predictor
    ```
 2. Install dependencies\
-  We recommend using uv as package manager, but pip works just fine as well (maybe a little slower).
-  Also do not get the idea to use any python version older than 3.13. The newest used features on it are supported starting at version 3.7, libraries often require higher versions though.
+  We recommend using uv as package manager, though pip works just fine as well.
+  Additionally, at least Python 3.13 should be used. Despite version 3.7 being a strict lower boundary based on methods used in the code, same might not hold for the dependencies used.
     * uv
       ```bash
       # Install virtual environment
@@ -37,7 +42,7 @@ No matter what, run this code!
       ```
 
 3. Initialize the ENV-variables\
-  For that simply research the API-key of the Bundestag API and replace `<Input your API Key here>` in the following code snippet with it.
+  Simply use the publically available API-key of the Bundestag API and replace `<Input your API Key here>` in the following code snippet with it.
    ```bash
    # Create .env file
    touch .env
@@ -52,7 +57,9 @@ No matter what, run this code!
    python3 -m bert.download.download_metrics
    ```
 
-5. Have fun running the modules. Note, that all the files are written with absolute imports and should be run from the root directory of the repository as modules.
+5. Running modules\
+  Note, that all the files are written with absolute imports and should be run from the root directory of the repository as modules.
+  We provide a simple example of how to run a file as module below.\
    ```bash
    # THIS FILE DOESN'T EXIST. Simply a placeholder for files you want to run.
    # Check for correct file path
@@ -63,7 +70,8 @@ No matter what, run this code!
    ```
 
 ## Training pipeline
-In case you want to finetune the BERT-model yourself, use this pipeline. We heavily recommend using a NVIDIA GPU with at least 40GB of VRAM and an Ampere architecture
+In case you want to finetune the BERT-model yourself, use this pipeline. We heavily recommend using a NVIDIA GPU with at least 40GB of VRAM and an Ampere architecture.\
+This code contains tweaks specific to the Ampere architecture and might have to be adjusted for other architectures.\
 1. Download and preprocess the data
    ```bash
    # Download data
@@ -77,7 +85,7 @@ In case you want to finetune the BERT-model yourself, use this pipeline. We heav
    ```
 
 2. Train the model\
-  If you want you can adjust the parameters for learning in the file `bert/parameters.py`.\
+  The hyperparameters used for training can be adjusted in the file `bert/parameters.py`.\
   For `NUM_GPUS` select the amount of GPUs you want to use for training.
    ```bash
    # Create directories for model stats and finetuned models
@@ -99,7 +107,7 @@ In case you want to finetune the BERT-model yourself, use this pipeline. We heav
 
 ## Model results
 Training modern-BERT takes around 7 hours (on 2 GPUs, 13h on 1 GPU) and consumes aroung 4 kWh for the mentioned hardware for reaching around .87 F1-score.\
-The version with Standard-BERT often requires chunking of speeches, though heavily outperforms the modern-BERT approach in puncto time needed for training and also requires far less ressources, already running on a NVIDIA RTX 5000 Mobile (110W) with 16GB VRAM in 4 min/epoch. Less than 3GB of VRAM were required for training and evaluation when using a batch size of 4 and 4 accumulation steps.
+The version with Standard-BERT often requires chunking of speeches, though heavily outperforms the modern-BERT approach in puncto training time and also requires far less ressources, already running on a NVIDIA RTX 5000 Mobile (110W) with 16GB VRAM and 4 min/epoch. Less than 3GB of VRAM were required for training and evaluation when using a batch size of 4 and 4 accumulation steps.
 
 The current best model was trained on a train split on 65% of the data (shuffled and randomly selected).\
 Hyperparameters were tuned on a validation set that contained 15% of the dataset.\
@@ -157,7 +165,7 @@ __Results__
 | Recall | 0.80 |
 | Accuracy | 0.82 |
 
-These results are quite good, therefore we want to clarify possible problems that could cause such results.\
+These results are quite good (subjectively, of course), therefore we want to clarify possible problems that could cause such results.\
 We completely avoid data leakage, though implicit information leakage has not yet been handled. For example could a talker mention their colleage or talk positively about their own party. Therefore we need to run NER in order to mask names, organizations, and other information, that gives a hint to the party without carrying any to this project relevant information.\
 In general we screened the data for such information leakage and not much has been found. Therefore we assume that this would only have a minor impact.\
 Despite that we assume, that the test set is not completely balanced and may produce better results than expected.
@@ -167,7 +175,8 @@ Despite that we assume, that the test set is not completely balanced and may pro
 We pick `model_6_latest` as the best model according to F1-score. Therefore all following results are based on this model.
 
 ## Visualization of the classification results
-Note that the clusters vary a lot depending on the model used. This can be observed by comparing a few of the visualizations in the `finetuned_model_visualized` folder.\
+Note that the clusters vary a lot depending on the model used. This can be observed by comparing a few of the visualizations in the `finetuned_model_visualized` folder.
+This may partially be caused by using PCA for dimensionality reduction.\
 It is important to mention, that the axes differ from plot to plot as each plot is reduced to 2 dimensions using PCA individually.\
 ![PCA of the classification results](finetuned_model_visualized/pca_model_6_latest_2d.png)
 
