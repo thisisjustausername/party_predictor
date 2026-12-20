@@ -104,42 +104,8 @@ Die Hyperparameter wurden auf einem Validierungsset getunt, das 15% des Datensat
 Abschließend wurde das Modell nach dem Training auf einem Testset evaluiert, das 20% des Datensatzes ausmacht.\
 Auf den Testdaten haben wir folgende Werte erzielt:
 
-*Standard BERT*\
-__Parameter__
-| Parameter | Wert |
-| --------- | ----- |
-| model | google-bert/bert-base-german-cased |
-| context length | 512 tokens |
-| batch size | 24 |
-| epochs | 32 |
-| learning rate | 3e-5 |
-| betas | (0.9,0.999) |
-| epsilon | 1e-08 |
-| seed | 42 |
-| loss | CrossEntropyLoss |
-| Optimizer | AdamW |
-| Scheduler | LambdaLR |
-| Classifier | single linear layer (no activation func) |
-
-__Resultate__ (nicht-reproduzierbar)
-| Measure | Wert |
-| ------- | ----- |
-| F1-Score | 0.95 |
-| Precision | 0.95 |
-| Recall | 0.94 |
-| Accuracy | 0.94 |
-
-__Resultate__ (reproduzierbar)
-| Measure | Wert |
-| ------- | ----- |
-| F1-Score | 0.82 |
-| Precision | 0.82 |
-| Recall | 0.80 |
-| Accuracy | 0.82 |
-
-\
 *Modern BERT*\
-__Parameterer__
+__Parameter__
 | Parameter | Wert |
 | --------- | ----- |
 | model | LSX-UniWue/ModernGBERT_1B |
@@ -158,10 +124,36 @@ __Parameterer__
 __Resultate__
 | Maß | Wert |
 | ------- | ----- |
-| F1-Score | 0.88 |
+| ![F1-Score](https://img.shields.io/badge/0.88-brightgreen) | ![0.88](https://img.shields.io/badge/0.88-brightgreen) |
 | Precision | 0.88 |
 | Recall | 0.88 |
 | Accuracy | 0.89 |
+
+\
+*Standard BERT*\
+__Parameter__
+| Parameter | Wert |
+| --------- | ----- |
+| model | google-bert/bert-base-german-cased |
+| context length | 512 tokens |
+| batch size | 24 |
+| epochs | 32 |
+| learning rate | 3e-5 |
+| betas | (0.9,0.999) |
+| epsilon | 1e-08 |
+| seed | 42 |
+| loss | CrossEntropyLoss |
+| Optimizer | AdamW |
+| Scheduler | LambdaLR |
+| Classifier | single linear layer (no activation func) |
+
+__Resultate__
+| Measure | Wert |
+| ------- | ----- |
+| F1-Score | 0.82 |
+| Precision | 0.82 |
+| Recall | 0.80 |
+| Accuracy | 0.82 |
 
 Diese Ergebnisse sind vergleichsweise gut, weshalb wir mögliche Probleme im Training, die zu einem überdurschnittlich gut erscheinenden Ergebnis führen, hervorheben wollen.\
 Zwar vermeiden wir Data Leakage vollständig, implizite Information Leakage wurde jedoch noch nicht behandelt. So könnte ein Redner beispielsweise seine Kollegen erwähnen oder positiv über die eigene Partei sprechen. Daher muss beispielsweise NER einsetzt werden, um Namen, Organisationen und andere Informationen zu maskieren, die einen Hinweis auf die Partei geben, ohne für dieses Projekt relevante Informationen zu enthalten.\

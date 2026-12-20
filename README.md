@@ -106,40 +106,6 @@ Hyperparameters were tuned on a validation set that contained 15% of the dataset
 Finally after training the model was evaluated on a test set making up 20% of the dataset.\
 We achieved following scores on the test data:
 
-*Standard BERT*\
-__Parameters__
-| Parameter | Value |
-| --------- | ----- |
-| model | google-bert/bert-base-german-cased |
-| context length | 512 tokens |
-| batch size | 24 |
-| epochs | 32 |
-| learning rate | 3e-5 |
-| betas | (0.9,0.999) |
-| epsilon | 1e-08 |
-| seed | 42 |
-| loss | CrossEntropyLoss |
-| Optimizer | AdamW |
-| Scheduler | LambdaLR |
-| Classifier | single linear layer (no activation func) |
-
-__Results__ (non-reproducible)
-| Measure | Value |
-| ------- | ----- |
-| F1-Score | 0.95 |
-| Precision | 0.95 |
-| Recall | 0.94 |
-| Accuracy | 0.94 |
-
-__Results__ (reproducible)
-| Measure | Value |
-| ------- | ----- |
-| F1-Score | 0.82 |
-| Precision | 0.82 |
-| Recall | 0.80 |
-| Accuracy | 0.82 |
-
-\
 *Modern BERT*\
 __Parameters__
 | Parameter | Value |
@@ -160,10 +126,36 @@ __Parameters__
 __Results__
 | Measure | Value |
 | ------- | ----- |
-| F1-Score | 0.88 |
+| ![F1-Score](https://img.shields.io/badge/0.88-brightgreen) | ![0.88](https://img.shields.io/badge/0.88-brightgreen) |
 | Precision | 0.88 |
 | Recall | 0.88 |
 | Accuracy | 0.89 |
+
+\
+*Standard BERT*\
+__Parameters__
+| Parameter | Value |
+| --------- | ----- |
+| model | google-bert/bert-base-german-cased |
+| context length | 512 tokens |
+| batch size | 24 |
+| epochs | 32 |
+| learning rate | 3e-5 |
+| betas | (0.9,0.999) |
+| epsilon | 1e-08 |
+| seed | 42 |
+| loss | CrossEntropyLoss |
+| Optimizer | AdamW |
+| Scheduler | LambdaLR |
+| Classifier | single linear layer (no activation func) |
+
+__Results__
+| Measure | Value |
+| ------- | ----- |
+| F1-Score | 0.82 |
+| Precision | 0.82 |
+| Recall | 0.80 |
+| Accuracy | 0.82 |
 
 These results are quite good, therefore we want to clarify possible problems that could cause such results.\
 We completely avoid data leakage, though implicit information leakage has not yet been handled. For example could a talker mention their colleage or talk positively about their own party. Therefore we need to run NER in order to mask names, organizations, and other information, that gives a hint to the party without carrying any to this project relevant information.\
