@@ -5,9 +5,9 @@ Fetch plenary protocols form the Bundestag and extract speeches from them. Save 
 
 import json
 import os
+import xml.etree.ElementTree as ET
 
 import requests
-import xmltodict
 from aiohttp.web import Response
 from dotenv import load_dotenv
 
@@ -52,36 +52,58 @@ def clean_protocol(protocol: dict) -> list:
     return speaks
 
 
-def speech_extraction_aggressive(speaks: list) -> list[dict[str, dict[str, str | None]] | str]:
+def parse_speaker(protocol: ET.Element) -> dict | None:
+    '''
+    Parses the speaker information from a Bundestag plenary protocol.
+
+    Args:
+        protocol (ET.Element): protocol to parse
+    Returns:
+        dict | None: dictionary containing speaker information or None if the speaker is not found
+    '''
+    speaker = protocol.find('redner')
+    if speaker is None:
+        return None
+    return {
+            'surname': speaker.findtext('name/nachname'),
+            'first_name': speaker.findtext('name/vorname'),
+            'party': speaker.findtext('name/fraktion'),
+            'id': speaker.get('id'),
+    }
+
+def speech_extraction(root: ET.Element) -> list[dict[str, dict[str, str | None]] | str]:
     '''
     Extracts speeches from a Bundestag plenary protocol
 
     Args:
-        speaks (dict): cleaned protocol
-
+        root (ET.Element): root element of the protocol
     Returns:
         list[dict[str, dict[str, str | None]] | str]: list of speeches with talker information and speech text
     '''
     speeches = []
-    for topic in speaks:
-        for speech in topic:
-            sp = ''
-            if not isinstance(speech, dict):
+    record_of_proceedings = root.find('sitzungsverlauf')
+    if record_of_proceedings is None:
+        return speeches
+    for speech in record_of_proceedings.iter('rede'):
+        talker = None
+        is_main = False
+        text = ''
+        for elem in speech:
+            if elem.tag == 'p' and elem.get('klasse') == 'redner':
+                speaker = parse_speaker(elem)
+                if talker is None:
+                    talker = speaker
+                is_main = speaker is not None and talker is not None and speaker['id'] == talker['id']
                 continue
-            speech = speech['p']
-            talker = speech[0]['redner']['name']
-            talker = {'surname': talker['nachname'], 'first_name': talker['vorname'], 'party': talker.get('fraktion', None)}
-            speech = speech[1:]
-            for index, abstract in enumerate(speech):
-                if abstract['@klasse'] == 'J_1' and (index == len(speech) - 1):
-                    # print(abstract)
-                    continue
-                    # NOTE: also removing valid parts of speeches, but most of them are from Bundestagspräsident*in
-                if '#text' in abstract:
-                    sp += (('\n' if (a := abstract['@klasse']) in ['J', 'J_1'] else ' ' if a == 'O' else ' ') + abstract['#text'])
-            speeches.append({'talker': talker, 'speech': sp.strip()})
-
-    return speeches # type: ignore
+            if elem.tag == 'name':
+                is_main = False
+                continue
+            if elem.tag == 'p' and is_main:
+                paragraph = ' '.join(''.join(elem.itertext()).split())
+                text += (' ' if elem.get('klasse') == 'O' else '\n') + paragraph
+        if talker is not None and (t := text.strip()):
+            speeches.append({'talker': talker, 'speech': t})
+    return speeches
 
 
 def find_protocols(res: Response) -> list:
@@ -102,9 +124,7 @@ def find_protocols(res: Response) -> list:
     sps = []
     for xml_doc in xml_docs:
         result = requests.get(xml_doc)
-        xml_data = xmltodict.parse(result.text)
-        speaks = clean_protocol(xml_data)
-        speeches = speech_extraction_aggressive(speaks)
+        speeches = speech_extraction(ET.fromstring(result.content))
         sps.extend(speeches)
     return sps
 
