@@ -96,6 +96,9 @@ This code contains tweaks specific to the Ampere architecture and might have to 
    ```bash
    # Train model
    torchrun --nproc_per_node=<NUM_GPUS> -m bert.train
+
+   # OR WITH MULTIPLE CPU THREADS
+   OMP_NUM_THREADS=<NUM_CPU_THREADS> torchrun --nproc_per_node=<NUM_GPUS> -m bert.train
    ```
 
 3. Evaluate the model
