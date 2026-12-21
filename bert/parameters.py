@@ -3,6 +3,7 @@ Set up parameters for finetuning the BERT model on the Classification task and e
 '''
 
 import json
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -48,7 +49,7 @@ print(f'Effective batch size: {batch_size * accum_steps}')
 # paths to dataset, model and repo
 dataset_base_path = 'datasets/'
 model_base_path = 'models/'
-repo_base_path = '/home/leon/programming/party_predictor/'
+repo_base_path = str(Path(__file__).resolve().parents[1]) + '/'
 
 # parties
 ner_labels = ['CDU/CSU', 'SPD', 'BÜNDNIS 90/DIE GRÜNEN', 'Die Linke', 'AfD']
