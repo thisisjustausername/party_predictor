@@ -25,16 +25,6 @@ with open('datasets/protocols_speeches.json', 'r') as f:
 ######### END LOAD DATA #########
 
 ######### CLEAN DATA #########
-# Clean the talker's party names.
-for i in protocols_speeches:
-    if i['talker']['party'] == 'SPDSPD':
-        i['talker'] = {k: v[:len(v)//2] for k, v in i['talker'].items()}
-
-# If write is True, save the cleaned data to a JSON file.
-if write:
-    with open('datasets/protocols_speeches.json', 'w') as f:
-        json.dump(protocols_speeches, f, indent=4)
-
 # only keep speeches from parties, that are represented in the party scores
 clean_data = [i for i in protocols_speeches if i['talker']['party'] in params.ner_labels]
 # remove empty speeches
