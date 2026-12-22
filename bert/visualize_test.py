@@ -1,46 +1,74 @@
 
 import os
+import json
 
 import matplotlib
+
+matplotlib.use("Agg")
+
 import numpy as np
 import seaborn as sns
 import torch
 from matplotlib import pyplot as plt
+from matplotlib.animation import FuncAnimation, PillowWriter
 from sklearn.decomposition import PCA
 
 import bert.parameters as params
 from bert.data_set import ds_path, split_to_loader
 from bert.datatypes import BertClsModel
 
-model_name = 'model_6.pth'
+model_name = 'model_7_latest.pth'
 dims = 3
-
-matplotlib.use("TkAgg")
 
 random_state = np.random.RandomState(params.seed)
 
-predictions = []
 
-model = BertClsModel()
-model.load_state_dict(torch.load(os.path.join(params.repo_base_path, f'finetuned_models/{model_name}')))
-model = model.to(params.device)
+load_file: str | None = os.path.join(params.repo_base_path, f'finetuned_model_stats/{model_name}.json')
 
-test = split_to_loader(ds_path('datasplits.json'), shuffle=(True, False, False))['test'] # type: ignore
+if load_file is None:
 
-labels = []
-outputs = []
-with torch.no_grad():
-    model.eval()
+    predictions = []
 
-    for i in iter(test):
-        X, y = i
-        X = {k: v.to(params.device) for k, v in X.items()}
-        y_probs = model(X)
+    model = BertClsModel()
+    model.load_state_dict(torch.load(os.path.join(params.repo_base_path, f'finetuned_models/{model_name}')))
+    model = model.to(params.device)
 
-        outputs.extend(y_probs.cpu().numpy().tolist())
-        labels.extend(y.cpu().numpy().tolist())
+    test = split_to_loader(ds_path('datasplits.json'), shuffle=(True, False, False))['test'] # type: ignore
 
-labels = [params.ner_labels[i] for i in labels]
+    labels = []
+    outputs = []
+    with torch.no_grad():
+        model.eval()
+
+    predictions = []
+
+    model = BertClsModel()
+    model.load_state_dict(torch.load(os.path.join(params.repo_base_path, f'finetuned_models/{model_name}')))
+    model = model.to(params.device)
+
+    test = split_to_loader(ds_path('datasplits.json'), shuffle=(True, False, False))['test'] # type: ignore
+
+    labels = []
+    outputs = []
+    with torch.no_grad():
+        model.eval()
+
+        for i in iter(test):
+            X, y = i
+            X = {k: v.to(params.device) for k, v in X.items()}
+            y_probs = model(X)
+
+            outputs.extend(y_probs.cpu().numpy().tolist())
+            labels.extend(y.cpu().numpy().tolist())
+
+    labels = [params.ner_labels[i] for i in labels]
+
+    with open(os.path.join(params.repo_base_path, f'finetuned_model_stats/{model_name}.json'), 'w') as f:
+        json.dump([labels, outputs], f)
+else:
+     with open(os.path.join(params.repo_base_path, f'finetuned_model_stats/{model_name}.json'), 'r') as f:
+        labels, outputs = json.load(f)
+
 
 np.random.seed(params.seed)
 pca = PCA(n_components=dims)
@@ -48,8 +76,10 @@ reduced = pca.fit_transform(np.array(outputs))
 print(f'Explained variance ratio: {pca.explained_variance_ratio_}')
 print(f'Total explained variance: {np.sum(pca.explained_variance_ratio_)}')
 
-plt.figure(figsize=(10, 10))
+out_base = os.path.join(params.repo_base_path, f'finetuned_model_visualized/pca_{model_name.split(".", 1)[0]}_{dims}d')
+
 if dims == 2:
+    plt.figure(figsize=(10, 10))
     sns.scatterplot(x=reduced[:, 0], y=reduced[:, 1], hue=labels, hue_order=params.ner_labels, palette=params.party_colors, legend='full')
 else:
     labels = np.asarray(labels)
@@ -70,7 +100,6 @@ else:
     ax.set_ylabel("Component 2")
     ax.set_zlabel("Component 3")
     ax.legend(title="Label")
-    plt.show()
 
 plt.title(f'PCA of BERT Predictions (dims={dims})')
 if dims == 2:
@@ -78,5 +107,21 @@ if dims == 2:
     plt.ylabel('Principal Component 2')
 plt.legend(title='Labels', loc='best')
 plt.tight_layout()
-plt.savefig(os.path.join(params.repo_base_path, f'finetuned_model_visualized/pca_{model_name.split(".", 1)[0]}_{dims}d.png'))
+plt.savefig(f'{out_base}.png')
+
+if dims == 3:
+    def rotate(angle: float) -> tuple:
+        """
+        Rotate the 3D view to the given azimuth for one animation frame.
+
+        Args:
+            angle (float): Azimuth angle in degrees.
+        Returns:
+            tuple: Empty tuple of changed artists (whole figure is redrawn).
+        """
+        ax.view_init(elev=20, azim=angle)
+        return ()
+
+    FuncAnimation(fig, rotate, frames=np.linspace(0, 360, 1800, endpoint=False)).save(f'{out_base}.gif', writer=PillowWriter(fps=50))  # 10°/s, 36 s per turn
+
 plt.show()
