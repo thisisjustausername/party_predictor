@@ -137,10 +137,10 @@ __Parameters__
 __Results__
 | Measure | Value |
 | ------- | ----- |
-| F1-Score | ![0.88](https://img.shields.io/badge/0.88-brightgreen) |
-| Precision | 0.88 |
-| Recall | 0.88 |
-| Accuracy | 0.89 |
+| F1-Score | ![0.85](https://img.shields.io/badge/0.85-brightgreen) |
+| Precision | 0.85 |
+| Recall | 0.84 |
+| Accuracy | 0.86 |
 
 \
 *Standard BERT*\
@@ -161,21 +161,18 @@ __Parameters__
 | Classifier | single linear layer (no activation func) |
 
 __Results__
-| Measure | Value |
-| ------- | ----- |
-| F1-Score | 0.82 |
-| Precision | 0.82 |
-| Recall | 0.80 |
-| Accuracy | 0.82 |
 
-These results are quite good (subjectively, of course), therefore we want to clarify possible problems that could cause such results.\
+[TODO: finish]: #
+
+We want to clarify possible problems that could cause better results.\
 We completely avoid data leakage, though implicit information leakage has not yet been handled. For example could a talker mention their colleage or talk positively about their own party. Therefore we need to run NER in order to mask names, organizations, and other information, that gives a hint to the party without carrying any to this project relevant information.\
 In general we screened the data for such information leakage and not much has been found. Therefore we assume that this would only have a minor impact.\
 Despite that we assume, that the test set is not completely balanced and may produce better results than expected.
 
 
 # Results
-We pick `model_6_latest` as the best model according to F1-score. Therefore all following results are based on this model.
+We pick `model_7_latest` as the best model according to F1-score. Therefore all following results are based on this model.
+Please note, that this model is not yet on the GitHub repository, but will be made available with completion of this project.
 
 ## Visualization of the classification results
 Note that the clusters vary a lot depending on the model used. This can be observed by comparing a few of the visualizations in the `finetuned_model_visualized` folder.
