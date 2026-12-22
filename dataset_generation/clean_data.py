@@ -127,10 +127,11 @@ with open('datasets/protocols_speeches_chunked.json', 'w') as f:
 # X = chunked_data
 X = [{key: value for key, value in entry.items() if key in ['id', 'input_ids', 'attention_mask']} for entry in chunked_data]
 y = [i['class'] for i in chunked_data]
+speakers = [i['talker']['id'] for i in chunked_data]
 # for entry in X:
 #     y.append(entry.pop('class'))
 
-X_train, X_val, X_test, y_train, y_val, y_test = train_test_split(X, y, test_size=0.2, val_size=0.1, random_seed=42)
+X_train, X_val, X_test, y_train, y_val, y_test = train_test_split(X, y, speakers, test_size=0.2, val_size=0.1, random_seed=42)
 
 datasplits = {
     'train': {

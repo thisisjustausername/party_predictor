@@ -9,11 +9,11 @@ Create datasets for training, validation and testing.
 
 import json
 import os
-from typing import Any, overload
+import random
+from typing import Any, Literal, overload
 
-import numpy as np
 import torch
-from sklearn.model_selection import train_test_split as tts
+from sklearn.model_selection import StratifiedGroupKFold
 from torch.utils.data import DataLoader
 from transformers import AutoTokenizer
 
@@ -35,43 +35,79 @@ def ds_path(subpath: str) -> str:
     '''
     return os.path.join(params.repo_base_path, params.dataset_base_path, subpath)
 
+def split_by_speaker(
+    y: list[int],
+    speakers: list[str],
+    test_size: float = 0.2,
+    val_size: float | None = 0.1,
+    seed: int = 42,
+) -> dict[str, list[int]]:
+    """
+    Split entries into train, val and test with equal party ratios and no shared speakers.
+
+    Args:
+        y (list[int]): Party class of every entry.
+        speakers (list[str]): Speaker id of every entry.
+        test_size (float): Share of entries for the test split. Defaults to 0.2.
+        val_size (float | None): Share of entries for the validation split, None for no validation split. Defaults to 0.1.
+        seed (int): Random seed. Defaults to 42.
+    Returns:
+        dict[str, list[int]]: Entry indices for 'train', ('val') and 'test'.
+    """
+    rng = random.Random(seed)
+
+    def split_off(indices: list[int], share: float) -> tuple[list[int], list[int]]:
+        """
+        Split off a share of the indices.
+
+        Args:
+            indices (list[int]): Indices to split.
+            share (float): Fraction to split off.
+        Returns:
+            tuple[list[int], list[int]]: Remaining and split-off indices.
+        """
+        kfold = StratifiedGroupKFold(n_splits=round(1 / share), shuffle=True, random_state=seed)
+        folds = list(kfold.split(indices, [y[i] for i in indices], [speakers[i] for i in indices]))
+        # random fold: the most frequent speaker is always placed in the first one
+        rest, part = rng.choice(folds)
+        return [indices[i] for i in rest], [indices[i] for i in part]
+
+    rest, test = split_off(list(range(len(y))), test_size)
+    if val_size is None:
+        return {'train': rest, 'test': test}
+    train, val = split_off(rest, val_size / (1 - test_size))
+    return {'train': train, 'val': val, 'test': test}
 
 def train_test_split(
         X: list[Any],
-        y: list[np.ndarray | float],
+        y: list[int],
+        speakers: list[str],
         test_size: float = 0.2,
         val_size: float | None = 0.1,
         random_seed: int = 42
     ) -> tuple:
     '''
-    Split the data into training and testing sets, normalize the X-data and fix the y-data
+    Split the data into train, (val) and test sets with equal party ratios and no shared speakers.
 
     Args:
-        X (list[Any]): The X data
-        y (list[np.ndarray | float]): classes
-        test_size (float): The proportion of the data to use for testing
-        val_size (float): The proportion of the data to use for validation
-        random_seed (int): The random seed to use for reproducibility
+        X (list[Any]): The X data.
+        y (list[int]): Party class of every entry.
+        speakers (list[str]): Speaker id of every entry. Must be in the exact same order as X and y.
+        test_size (float): Share of entries for the test split. Defaults to 0.2.
+        val_size (float | None): Share of entries for the validation split, None for no validation split. Defaults to 0.1.
+        random_seed (int): Random seed. Defaults to 42.
     Returns:
-        tuple: A tuple containing the training and testing sets for X and y
+        tuple: X_train, (X_val), X_test, y_train, (y_val), y_test.
     '''
-    # split into test and rest
-    X_mid, X_test, y_mid, y_test = tts(X, y, test_size=test_size, random_state=random_seed)
-    # split rest into train and val
-    if val_size is not None:
-        X_train, X_val, y_train, y_val = tts(X_mid, y_mid, test_size=val_size / (1 - test_size), random_state=random_seed)
-    else:
-        X_train, y_train = X_mid, y_mid
-    # free memory
-    del X_mid, y_mid
-
-    return (X_train, X_val, X_test, y_train, y_val, y_test) if val_size is not None else (X_train, X_test, y_train, y_test)
-
+    splits = split_by_speaker(y, speakers, test_size, val_size, random_seed)
+    X_splits = [[X[i] for i in idx] for idx in splits.values()]
+    y_splits = [[y[i] for i in idx] for idx in splits.values()]
+    return (*X_splits, *y_splits)
 
 def load_data(
         path: str,
         create_y: bool = True,
-    ) -> tuple[list[str], list[str]] | list[str]:
+    ) -> tuple[list[str], list[int], list[str]] | list[str]:
     '''
     Load data from json file
     For avoiding test and val set create_y to False
@@ -81,7 +117,7 @@ def load_data(
         create_y (bool): whether to create y labels or not
 
     Returns:
-        tuple[list[str]], list[str]] | list[str]: X and y if create_y is True, else only X
+        tuple[list[str], list[int], list[str]] | list[str]: X, y and speaker ids if create_y is True, else only X
     '''
     # load the data from the json file
     with open(path, 'r') as f:
@@ -92,7 +128,8 @@ def load_data(
     # create y if create_y is True
     if create_y:
         y = [i['class'] for i in data]
-        return X, y
+        speakers = [i['talker']['id'] for i in data]
+        return X, y, speakers
     return X
 
 
@@ -177,15 +214,15 @@ def label(tokens: list[str] | str,
 
 
 @overload
-def do_all(path: str, create_val: bool = True, create_y: bool = True, shuffle: tuple[bool, bool, bool] = (True, False, False)) -> tuple[DataLoader, DataLoader, DataLoader]: ...
+def do_all(path: str, create_val: Literal[True] = True, create_y: Literal[True] = True, shuffle: tuple[bool, bool, bool] = (True, False, False)) -> tuple[DataLoader, DataLoader, DataLoader]: ...
 """Used for training when creating training, validation and test sets."""
 
 @overload
-def do_all(path: str, create_val: bool = False, create_y: bool = True, shuffle: tuple[bool, bool] = (True, False)) -> tuple[DataLoader, DataLoader]: ...
+def do_all(path: str, create_val: Literal[False] = False, create_y: Literal[True] = True, shuffle: tuple[bool, bool] = (True, False)) -> tuple[DataLoader, DataLoader]: ...
 """Used for training when creating training and test sets without validation set."""
 
 @overload
-def do_all(path: str, create_val: bool = False, create_y: bool = False, shuffle: bool = False) -> DataLoader: ...
+def do_all(path: str, create_val: bool = False, create_y: Literal[False] = False, shuffle: bool = False) -> DataLoader: ...
 """Used for testing when creating a single DataLoader object without labels."""
 
 def do_all(path: str, create_val = True, create_y: bool = True, shuffle: tuple[bool, bool, bool] | tuple[bool, bool] | bool = (True, False, False)) -> tuple[DataLoader, DataLoader, DataLoader] | tuple[DataLoader, DataLoader] | DataLoader:
@@ -204,15 +241,15 @@ def do_all(path: str, create_val = True, create_y: bool = True, shuffle: tuple[b
     res = load_data(path, create_y=create_y)
     # split the data into train, val and test sets if create_y is True
     if create_y:
-        X_all, y_all = res
+        X_all, y_all, speakers = res
         if create_val is True:
-            X_train, X_val, X_test, y_train, y_val, y_test = train_test_split(X=X_all, y=y_all, random_seed=params.seed) # type: ignore
+            X_train, X_val, X_test, y_train, y_val, y_test = train_test_split(X=X_all, y=y_all, speakers=speakers, random_seed=params.seed) # type: ignore
             # create data for clean enumeration
             data = ({'input': (X_train, y_train)},
                     {'input': (X_val, y_val)},
                     {'input': (X_test, y_test)})
         else:
-            X_train, X_test, y_train, y_test = train_test_split(X=X_all, y=y_all, val_size=None, random_seed=params.seed) # type: ignore
+            X_train, X_test, y_train, y_test = train_test_split(X=X_all, y=y_all, speakers=speakers, val_size=None, random_seed=params.seed) # type: ignore
             # create data for clean enumeration
             data = ({'input': (X_train, y_train)},
                     {'input': (X_test, y_test)})
@@ -278,6 +315,6 @@ def split_to_loader(path: str, shuffle: tuple[bool, bool, bool] | tuple[bool, bo
 if __name__ == '__main__':
     # test the do_all function with the protocols_speeches_clean.json dataset
     path = ds_path('protocols_speeches_clean.json')
-    data = do_all(path, create_y=True, shuffle=False)
+    data = do_all(path, create_y=True, shuffle=(False, False, False))
 
     print('Validation DataLoader:', data)
