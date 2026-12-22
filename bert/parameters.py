@@ -16,7 +16,6 @@ import torch
 cutoff = 2500
 
 # model to use
-mdl = 'modern-german-bert'
 mdl = 'german-bert-cased'
 mdl = 'modern-german-bert'
 
@@ -26,7 +25,7 @@ test_size = 0.2
 val_size = 0.15
 
 # training hyperparameters
-num_epochs = 64
+num_epochs = 32
 
 # early stopping
 early_stopping_patience: int | None = None
