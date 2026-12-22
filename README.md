@@ -178,7 +178,7 @@ Please note, that this model is not yet on the GitHub repository, but will be ma
 Note that the clusters vary a lot depending on the model used. This can be observed by comparing a few of the visualizations in the `finetuned_model_visualized` folder.
 This may partially be caused by using PCA for dimensionality reduction.\
 It is important to mention, that the axes differ from plot to plot as each plot is reduced to 2 dimensions using PCA individually.\
-![PCA of the classification results](finetuned_model_visualized/pca_model_6_latest_2d.png)
+![PCA of the classification results](finetuned_model_visualized/pca_model_7_latest_3d.gif)
 
 As an example we classify a piece of a speech from Goebbels (the Propaganda Minister of the Third Reich) and map it onto the space of the speeches from the current parties of the Bundestag.\
 ![Classification results of Goebbels speech](finetuned_model_visualized/other_speeches/speech_Goebbels_model_6_latest.png)
