@@ -1,9 +1,9 @@
 # Party Predictor
 *A german version can be found under [Deutsches README](README.de.md).*\
-The European wide trend to right-wing politics hasn't missed Germany. For the first time ever a state of the Federal Republic of Germany has elected a Minister-President of a right-extremist party (to be precise, currently only this state branch is confirmed right-extremist). In the Bundestag this trend can be observed especially well with the AfD being the leading party in current polls. Though how clearly can this shift into far right territory be observed in the rethoric used in the Bundestag?
+The European wide trend to right-wing politics hasn't missed Germany. For the first time ever a state of the Federal Republic of Germany has elected a Minister-President of a right-extremist party (to be precise, currently only the branch of the Minister-President's state is confirmed right-extremist). In the Bundestag this trend can be observed especially well with the far right AfD leading in current polls. Though, how clearly can this shift into far right territory be observed in the rethoric used in the Bundestag?
 
-We went out to analyze differences in the speeches of different political orientations and quantify those. 
-Additionally, using Explainable-AI methods we looked at the causes for the classifications in order to pinpoint specific choices of words and phrases that are unique to different political orientations and compared them with similar phrases from historical speeches. 
+We went out to analyze differences in the speeches of different political orientations and quantify such differences. 
+Additionally, using Explainable-AI methods we looked at the causes for the classifications in order to pinpoint specific choices of words and discover phrases that are unique to different political orientations. Subsequently, we compared them with similar phrases from historical speeches. 
 We used further methods for distinguishing claims from rethorics in order to analyze political goals and the phrasing of those separately.
 
 It is important to mention, that the latter two points are still in an ongoing progress of development and not yet fully finished.
@@ -109,8 +109,8 @@ This code contains tweaks specific to the Ampere architecture and might have to 
 ### Factors
 
 ## Model results
-Training modern-BERT takes around 7 hours (on 2 GPUs, 13h on 1 GPU) and consumes aroung 4 kWh for the mentioned hardware for reaching around .87 F1-score.\
-The version with Standard-BERT often requires chunking of speeches, though heavily outperforms the modern-BERT approach in puncto training time and also requires far less ressources, already running on a NVIDIA RTX 5000 Mobile (110W) with 16GB VRAM and 4 min/epoch. Less than 3GB of VRAM were required for training and evaluation when using a batch size of 4 and 4 accumulation steps.
+Training modern-BERT takes around 12 hours (utilizing 2 GPUs) and consumes aroung 7 kWh for the mentioned hardware for reaching around .85 F1-score.\
+The version with Standard-BERT often requires chunking of speeches, though heavily outperforms the modern-BERT approach in puncto training time and also requires far less ressources, already running on a NVIDIA RTX 5000 Mobile (110W) with 16GB VRAM and 4 min/epoch. Less than 3GB of VRAM were required for training and evaluation when using a batch size of 4 and 4 accumulation steps for Standard-BERT.
 
 The current best model was trained on a train split on 65% of the data (shuffled and randomly selected).\
 Hyperparameters were tuned on a validation set that contained 15% of the dataset.\
@@ -191,10 +191,12 @@ As an example we classify a piece of a speech from Goebbels (the Propaganda Mini
 [TODO: finish]: #
 
 # TODOs
-* Using NER mask the names of persons and organizations in speeches to avoid classifying based on them.
-* Make training deterministic using random seeds
-* Update German README
-* Avoid implicit information leakage
+| task | status |
+| ---- | ------ |
+| Using NER mask the names of persons and organizations in speeches to avoid classifying based on them. | x |
+| Make training deterministic using random seeds | x |
+| Update German README | paused |
+| Avoid implicit information leakage | in progress |
 
 # Malicious use cases
 Knowing how successful a past speech was this tool can be used to help generate new speeches that are similar in the choice of words and phrases. This can lead to generating populistical and right-extreme speeches (the same applies for left-extreme speeches, too) as such speeches are contained in the training data to allow classifying and analyzing them.
