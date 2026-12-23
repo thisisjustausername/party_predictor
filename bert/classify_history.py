@@ -13,7 +13,7 @@ from bert.datatypes import BertClsModel
 with open(os.path.join(params.repo_base_path, 'datasets/additional_speeches.json'), 'r') as f:
     speeches = json.load(f)
 
-model_name = 'model_6_latest.pth'
+model_name = 'model_7_latest.pth'
 dims = 2
 
 random_state = np.random.RandomState(params.seed)
