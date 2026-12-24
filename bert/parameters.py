@@ -51,9 +51,9 @@ model_base_path = 'models/'
 repo_base_path = str(Path(__file__).resolve().parents[1]) + '/'
 
 # parties
-ner_labels = ['CDU/CSU', 'SPD', 'BÜNDNIS 90/DIE GRÜNEN', 'Die Linke', 'AfD']
+ner_labels = ['CDU/CSU', 'SPD', 'BÜNDNIS 90/DIE GRÜNEN', 'Die Linke', 'AfD', 'FDP']
 # all parties in the protocols since WP 18, not used anywhere yet
-all_parties = [*ner_labels, 'FDP', 'BSW']
+all_parties = [*ner_labels, 'BSW']
 
 # TODO: maybe remove this
 one_hot_encoded_labels = np.identity(len(ner_labels))
@@ -65,7 +65,7 @@ def label_to_index(label):
     return ner_labels.index(label)
 
 # inialize party colors for plotting
-party_colors =  ['black', 'red', 'green', 'purple', 'blue']
+party_colors =  ['black', 'red', 'green', 'purple', 'blue', 'yellow']
 
 # set device for fast computation
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
