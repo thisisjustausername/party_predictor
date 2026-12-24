@@ -201,12 +201,13 @@ for n in range(params.num_epochs):
 
     losses.append(epoch_loss)
 
+    if ddp:
+        torch.cuda.empty_cache()
+    # NOTE: has to run on every rank, as the ranks share the evaluation
+    res, _ = evaluate_model(raw_model, val)
+
     stop = torch.tensor([0], device=device)
     if is_main:
-        if ddp:
-            torch.cuda.empty_cache()
-        raw_model.eval()
-        res, _ = evaluate_model(raw_model, val)
         val_f1 = res['overall_f1']
         val_f1_scores.append(val_f1)
         if params.early_stopping_patience is not None and np.argmax(val_f1_scores) < len(val_f1_scores) - params.early_stopping_patience:
@@ -224,24 +225,27 @@ for n in range(params.num_epochs):
     if stop.item():
         break
 
-if not is_main:
-    dist.destroy_process_group()
-    raise SystemExit(0)
-
 # Save model states to .pth (not JSON - tensors are not JSON serializable)
-torch.save(raw_model.state_dict(), os.path.join(params.repo_base_path, f'finetuned_models/model_{new_name}_latest.pth'))
+if is_main:
+    torch.save(raw_model.state_dict(), os.path.join(params.repo_base_path, f'finetuned_models/model_{new_name}_latest.pth'))
 # torch.save(best_state, os.path.join(params.repo_base_path, f'finetuned_models/model_{new_name}_best_val_f1_state.pth'))
 
 # Save metadata separately as JSON (optional)
-with open(os.path.join(params.repo_base_path, f'finetuned_models/model_{new_name}_metadata.json'), 'w') as f:
-    json.dump({'note': f'Model weights saved in model_{new_name}_latest.pth and model_{new_name}_best_val_f1_state.pth', 'best_f1_val': best_f1}, f, indent=4)
+if is_main:
+    with open(os.path.join(params.repo_base_path, f'finetuned_models/model_{new_name}_metadata.json'), 'w') as f:
+        json.dump({'note': f'Model weights saved in model_{new_name}_latest.pth and model_{new_name}_best_val_f1_state.pth', 'best_f1_val': best_f1}, f, indent=4)
 
 
-# evaluate on test set
+# evaluate on test set, on every rank
 res_test_latest, label_data = evaluate_model(raw_model, test)
 # test_result = clean_eval(res_test_latest)
 
-raw_model.load_state_dict(best_state) # type: ignore
+if is_main:
+    raw_model.load_state_dict(best_state) # type: ignore
+if ddp:
+    # only rank 0 holds the best weights
+    for weights in raw_model.state_dict().values():
+        dist.broadcast(weights, src=0)
 
 res, label_data = evaluate_model(raw_model, val)
 result = clean_eval(res)
@@ -249,6 +253,10 @@ result = clean_eval(res)
 # evaluate on test set
 res_test, label_data = evaluate_model(raw_model, test)
 # test_result = clean_eval(res_test)
+
+if not is_main:
+    dist.destroy_process_group()
+    raise SystemExit(0)
 
 # Save thethe stats of the training
 result['model'] = params.mdl
