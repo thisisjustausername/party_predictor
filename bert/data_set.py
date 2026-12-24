@@ -282,6 +282,26 @@ def do_all(path: str, create_val = True, create_y: bool = True, shuffle: tuple[b
     return tuple([i['dataloader'] for i in data]) # type: ignore
 
 
+def pad_split(X: list[dict[str, list[int]]]) -> list[dict[str, torch.Tensor]]:
+    """
+    Pad all chunks of a split to the length of its longest chunk.
+
+    Args:
+        X (list[dict[str, list[int]]]): Chunks with 'input_ids' and 'attention_mask'.
+    Returns:
+        list[dict[str, torch.Tensor]]: Chunks as tensors of equal length.
+    """
+    longest = max((len(i['input_ids']) for i in X), default=0)
+    padded = []
+    for i in X:
+        missing = longest - len(i['input_ids'])
+        padded.append({
+            'input_ids': torch.tensor(i['input_ids'] + [tokenizer.pad_token_id] * missing),
+            'attention_mask': torch.tensor(i['attention_mask'] + [0] * missing),
+        })
+    return padded
+
+
 def split_to_loader(path: str, shuffle: tuple[bool, bool, bool] | tuple[bool, bool] = (True, False, False)) -> dict[str, DataLoader] | ValueError:
     '''
     Turn a train / (val) / test split into a tuple of DataLoader objects
@@ -301,7 +321,7 @@ def split_to_loader(path: str, shuffle: tuple[bool, bool, bool] | tuple[bool, bo
 
     # NOTE: this uses implicit shuffling as shuffle is ordered train, val, test !!!
     # TODO: make shuffling explicit by creating a better function param
-    data = {k: ([{'input_ids': torch.tensor(i['input_ids']), 'attention_mask': torch.tensor(i['attention_mask'])} for i in v['X']], v['y'], shuffle[i]) for i, (k, v) in enumerate(data.items())}
+    data = {k: (pad_split(v['X']), v['y'], shuffle[i]) for i, (k, v) in enumerate(data.items())}
 
     return_data = {}
     for k, (X, y, sh) in data.items():

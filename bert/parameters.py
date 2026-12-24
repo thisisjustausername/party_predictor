@@ -52,6 +52,8 @@ repo_base_path = str(Path(__file__).resolve().parents[1]) + '/'
 
 # parties
 ner_labels = ['CDU/CSU', 'SPD', 'BÜNDNIS 90/DIE GRÜNEN', 'Die Linke', 'AfD']
+# all parties in the protocols since WP 18, not used anywhere yet
+all_parties = [*ner_labels, 'FDP', 'BSW']
 
 # TODO: maybe remove this
 one_hot_encoded_labels = np.identity(len(ner_labels))

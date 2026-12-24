@@ -67,7 +67,7 @@ Egal was komme, führe diesen Code aus (Vertraue uns, was ist das Schlimmste, da
 Falls Du das BERT-Modell selbst finetunen willst, verwende diese Pipeline. Wir empfehlen dringend, eine NVIDIA GPU mit mindestens 40GB VRAM und einer Ampere-Architektur zu verwenden.
 1. Lade die Daten herunter und bereite sie vor
    ```bash
-   # Download data
+   # Download data (Wahlperiode 18-21, d.h. seit Ende 2013)
    python3 -m dataset_generation.fetch_data
    
    # Preprocess data

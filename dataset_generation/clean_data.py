@@ -76,7 +76,7 @@ result = tokenizer(
     add_special_tokens=True,
     return_attention_mask=True,
     truncation=True,
-    padding=True,
+    padding=False, # split_to_loader pads, saves a lot of memory and disk space
     max_length=max_len,
     return_overflowing_tokens=True,
     stride=stride,
@@ -97,8 +97,8 @@ chunked_data = []
 for index, (chunk, sm_id) in enumerate(zip(input_ids, sample_map)):
     speech_idx = sm_id
     dta = clean_data[speech_idx]
-    # NOTE: removing too short chunks, do it like this as the chunk is padded
-    length = next((ind for ind, i in enumerate(attention_mask[index]) if i == 0), len(attention_mask[index]))
+    # remove too short chunks
+    length = len(chunk)
     if length < min_chunk_length:
         continue
     entry = {
@@ -120,7 +120,7 @@ for index, (chunk, sm_id) in enumerate(zip(input_ids, sample_map)):
 
 # write chunked and tokenized data to file
 with open('datasets/protocols_speeches_chunked.json', 'w') as f:
-    json.dump(chunked_data, f, indent=4)
+    json.dump(chunked_data, f) # no indents, as every token id would get its own line
 ######### END CREATE TOKENIZED DATASET #########
 
 ######### CREATE TRAIN/VAL/TEST SPLITS #########

@@ -74,7 +74,7 @@ In case you want to finetune the BERT-model yourself, use this pipeline. We heav
 This code contains tweaks specific to the Ampere architecture and might have to be adjusted for other architectures.\
 1. Download and preprocess the data
    ```bash
-   # Download data
+   # Download data (Wahlperiode 18-21, i.e. since late 2013)
    python3 -m dataset_generation.fetch_data
    
    # Preprocess data

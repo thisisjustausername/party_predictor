@@ -5,37 +5,107 @@ Fetch plenary protocols form the Bundestag and extract speeches from them. Save 
 
 import json
 import os
+import time
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
-from aiohttp.web import Response
 from dotenv import load_dotenv
 
 load_dotenv()
 API_KEY = os.environ.get('API_KEY')
 
 
-def fetch_url(ressource: str, ident: str | None = None) -> Response | None:
-    '''
-    Fetches a URL from the Bundestag API
+# legislative periods to fetch, XML protocols only exist from 18 on
+wahlperioden: list[int] = list(range(18, 22))
+# parallel XML downloads
+download_workers: int = 4
+
+# spellings used in the protocols -> spelling used in params.ner_labels (whitespace is already normalized)
+party_aliases: dict[str, str] = {
+    'BÜNDNIS 90/DIE GRÜNEN': 'BÜNDNIS\xa090/DIE GRÜNEN',
+    'DIE LINKE': 'Die Linke',
+    'SPDSPD': 'SPD',
+    'Fraktionslos': 'fraktionslos',
+}
+
+
+def get_with_retry(url: str, params: dict | None = None, headers: dict | None = None, attempts: int = 4) -> requests.Response:
+    """
+    Send a GET request and retry it with increasing delays if it fails.
 
     Args:
-        ressource (str): The API resource to fetch
-        ident (str | None): The identifier for the specific resource
-
+        url (str): URL to request.
+        params (dict | None): Query parameters. Defaults to None.
+        headers (dict | None): Request headers. Defaults to None.
+        attempts (int): Maximum number of attempts. Defaults to 4.
     Returns:
-        Response | None: The API response or None if the request failed
-    '''
-    url = f'https://search.dip.bundestag.de/api/v1/{ressource}' + (f'/{ident}' if ident else '')
-    headers = {
-        'Authorization': f'ApiKey {API_KEY}',
-    }
+        requests.Response: Successful response.
+    """
+    for attempt in range(attempts):
+        try:
+            response = requests.get(url, params=params, headers=headers, timeout=60)
+            response.raise_for_status()
+            return response
+        except requests.RequestException:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(2 ** attempt)
+    raise ValueError('attempts must be at least 1')
 
-    response = requests.get(url, headers=headers)
-    if response.status_code == 200:
-        return response.json()
-    else:
-        response.raise_for_status()
+
+def fetch_url(ressource: str, ident: str | None = None, params: dict | None = None) -> dict:
+    """
+    Fetch a resource from the Bundestag API.
+
+    Args:
+        ressource (str): API resource to fetch.
+        ident (str | None): Identifier of a specific document. Defaults to None.
+        params (dict | None): Query parameters. Defaults to None.
+    Returns:
+        dict: Decoded JSON response.
+    """
+    url = f'https://search.dip.bundestag.de/api/v1/{ressource}' + (f'/{ident}' if ident else '')
+    return get_with_retry(url, params=params, headers={'Authorization': f'ApiKey {API_KEY}'}).json()
+
+
+def fetch_all_protocols(wahlperiode: int) -> list[dict]:
+    """
+    Fetch the metadata of all Bundestag plenary protocols of a legislative period.
+
+    Args:
+        wahlperiode (int): Legislative period to fetch.
+    Returns:
+        list[dict]: Metadata of every protocol.
+    """
+    params = {'f.wahlperiode': wahlperiode, 'f.zuordnung': 'BT'}
+    documents = []
+    cursor = None
+    while True:
+        res = fetch_url('plenarprotokoll', params=params | ({'cursor': cursor} if cursor else {}))
+        documents.extend(res['documents'])
+        # the API repeats the cursor once all documents are delivered
+        if res['cursor'] == cursor:
+            break
+        cursor = res['cursor']
+    if len(documents) != res['numFound']:
+        raise ValueError(f'Expected {res["numFound"]} protocols for WP {wahlperiode}, got {len(documents)}')
+    return documents
+
+
+def normalize_party(party: str | None) -> str | None:
+    """
+    Map the spellings of a party name to the one used in the class labels.
+
+    Args:
+        party (str | None): Party name as written in the protocol.
+    Returns:
+        str | None: Normalized party name or None if there is none.
+    """
+    if party is None:
+        return None
+    party = ' '.join(party.split())
+    return party_aliases.get(party, party)
 
 
 def clean_protocol(protocol: dict) -> list:
@@ -67,7 +137,7 @@ def parse_speaker(protocol: ET.Element) -> dict | None:
     return {
             'surname': speaker.findtext('name/nachname'),
             'first_name': speaker.findtext('name/vorname'),
-            'party': speaker.findtext('name/fraktion'),
+            'party': normalize_party(speaker.findtext('name/fraktion')),
             'id': speaker.get('id'),
     }
 
@@ -106,37 +176,57 @@ def speech_extraction(root: ET.Element) -> list[dict[str, dict[str, str | None]]
     return speeches
 
 
-def find_protocols(res: Response) -> list:
-    '''
-    Finds some plenary protocols in the Bundestag API response and clean them to extract the speeches
+def fetch_speeches(document: dict) -> list[dict]:
+    """
+    Download the XML of a protocol and extract its speeches.
 
     Args:
-        res (Response): response from Bundestag API
+        document (dict): Metadata of the protocol from the API.
     Returns:
-        list: list of plenary speeches
-    '''
-    xml_docs = []
-    for i in res['documents']:
-        if i['dokumentart'] != 'Plenarprotokoll' or 'xml_url' not in i['fundstelle']:
-            continue
-        xml_docs.append(i['fundstelle']['xml_url'])
+        list[dict]: Speeches with talker, text, legislative period, date and protocol number.
+    """
+    response = get_with_retry(document['fundstelle']['xml_url'])
+    origin = {
+        'wahlperiode': document['wahlperiode'],
+        'date': document['datum'],
+        'protocol': document['dokumentnummer'],
+    }
+    return [speech | origin for speech in speech_extraction(ET.fromstring(response.content))]
 
-    sps = []
-    for xml_doc in xml_docs:
-        result = requests.get(xml_doc)
-        speeches = speech_extraction(ET.fromstring(result.content))
-        sps.extend(speeches)
-    return sps
+
+def find_protocols(documents: list[dict]) -> list[dict]:
+    """
+    Extract the speeches of all plenary protocols that are available as XML.
+
+    Args:
+        documents (list[dict]): Metadata of the protocols from the API.
+    Returns:
+        list[dict]: Speeches of all protocols.
+    """
+    available = [i for i in documents if i['dokumentart'] == 'Plenarprotokoll' and 'xml_url' in i['fundstelle']]
+    print(f'{len(available)} of {len(documents)} protocols available as XML')
+
+    speeches = []
+    failed = []
+    with ThreadPoolExecutor(download_workers) as pool:
+        futures = [(i['dokumentnummer'], pool.submit(fetch_speeches, i)) for i in available]
+        for number, future in futures:
+            try:
+                result = future.result()
+            except (requests.RequestException, ET.ParseError) as error:
+                failed.append(f'{number}: {error}')
+                continue
+            if not result:
+                print(f'No speeches found in protocol {number}')
+            speeches.extend(result)
+    if failed:
+        print(f'{len(failed)} protocols failed:', *failed, sep='\n')
+    return speeches
 
 
 if __name__ == '__main__':
-    ressource = 'plenarprotokoll'
-    # ident = '325539'
-    ident = None
-    res = fetch_url(ressource, ident)
-    if res is None:
-        raise ValueError('No response from API')
-    result = find_protocols(res)
+    documents = [document for wahlperiode in wahlperioden for document in fetch_all_protocols(wahlperiode)]
+    result = find_protocols(documents)
     print(len(result))
 
     with open('datasets/protocols_speeches.json', 'w', encoding='utf-8') as f:
