@@ -17,20 +17,21 @@ import bert.parameters as params
 from bert.data_set import ds_path, split_to_loader
 from bert.datatypes import BertClsModel
 
-model_name = 'model_7_latest.pth'
+model_name = 'model_8_latest'
 dims = 3
 
 random_state = np.random.RandomState(params.seed)
 
 
 load_file: str | None = os.path.join(params.repo_base_path, f'finetuned_model_stats/{model_name}.json')
+load_file = None
 
 if load_file is None:
 
     predictions = []
 
     model = BertClsModel()
-    model.load_state_dict(torch.load(os.path.join(params.repo_base_path, f'finetuned_models/{model_name}')))
+    model.load_state_dict(torch.load(os.path.join(params.repo_base_path, f'finetuned_models/{model_name}.pth')))
     model = model.to(params.device)
 
     test = split_to_loader(ds_path('datasplits.json'), shuffle=(True, False, False))['test'] # type: ignore
@@ -43,7 +44,7 @@ if load_file is None:
     predictions = []
 
     model = BertClsModel()
-    model.load_state_dict(torch.load(os.path.join(params.repo_base_path, f'finetuned_models/{model_name}')))
+    model.load_state_dict(torch.load(os.path.join(params.repo_base_path, f'finetuned_models/{model_name}.pth')))
     model = model.to(params.device)
 
     test = split_to_loader(ds_path('datasplits.json'), shuffle=(True, False, False))['test'] # type: ignore
